@@ -14,6 +14,7 @@
 [![Listed on mcpservers.org](https://img.shields.io/badge/listed%20on-mcpservers.org-blueviolet)](https://mcpservers.org/servers/syedanas01/mcp-safeguard)
 [![GitLab](https://img.shields.io/badge/GitLab-repo-fc6d26?logo=gitlab)](https://gitlab.com/anasmohiuddinsyed/mcp-safeguard)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/SyedAnas01/mcp-safeguard/badge)](https://securityscorecards.dev/viewer/?uri=github.com/SyedAnas01/mcp-safeguard)
+[![SyedAnas01/mcp-safeguard MCP server](https://glama.ai/mcp/servers/SyedAnas01/mcp-safeguard/badges/score.svg)](https://glama.ai/mcp/servers/SyedAnas01/mcp-safeguard)
 
 </div>
 
@@ -44,7 +45,47 @@ Maintained by [Syed Anas Mohiuddin](https://www.cognivators.com/founder) at [Cog
     format: sarif
 ```
 
-**pre-commit:** `rev: v0.12.0` · **Homebrew:** `brew tap SyedAnas01/mcp-safeguard && brew install mcp-safeguard`
+**pre-commit:** `rev: v0.13.0` · **Homebrew:** `brew tap SyedAnas01/mcp-safeguard && brew install mcp-safeguard`
+
+---
+
+## Check the MCP servers you already have
+
+```bash
+uvx mcp-safeguard check
+```
+
+Reads the MCP configs of Claude Code, Claude Desktop, Cursor, VS Code, Windsurf, Gemini CLI and Codex, works out which npm, PyPI or Docker package each server launches, and flags:
+
+| Rule | Severity | What it means |
+|---|---|---|
+| CHK-001 | CRITICAL | That exact version is listed as malicious in OSV.dev (for example `postmark-mcp@1.0.16`, MAL-2025-47604) |
+| CHK-002 | HIGH | That version has published vulnerabilities |
+| CHK-003 | HIGH | The package does not exist on its registry, so anyone can register the name |
+| CHK-004 / 005 | HIGH / MEDIUM | The name is one typo away from a popular MCP package, or copies its name under another scope |
+| CHK-006 / 007 | MEDIUM | Published in the last 14 days; runs npm install scripts |
+| CHK-008 | LOW | Version not pinned, so every launch runs whatever is latest |
+| CHK-009 / 010 / 011 | HIGH / MEDIUM | `curl \| sh` launch commands, Docker with `--privileged` or a host root mount, remote servers over plain http |
+| CRED-* | varies | API keys and tokens written into the config |
+
+Check a server before you add it: `mcp-safeguard check -- npx -y some-mcp-server@1.2.3`
+
+**When a bad package hits the news,** check every config on the machine in one line, before OSV has an entry:
+
+```bash
+mcp-safeguard check --ioc npm:some-package@1.2.3,pypi:other-package
+```
+
+**Run it automatically in Claude Code.** The plugin checks new or changed servers at session start, every server against OSV once a day, and stops `claude mcp add` for a known-malicious version:
+
+```
+/plugin marketplace add SyedAnas01/mcp-safeguard
+/plugin install mcp-safeguard@cognivators
+```
+
+**Cursor:** copy [`examples/cursor-hooks.json`](examples/cursor-hooks.json) to `~/.cursor/hooks.json`. Each MCP server is checked before its first tool call of the day; a known-malicious version is blocked.
+
+Lookups go to api.osv.dev, registry.npmjs.org and pypi.org with package names and versions only. `--offline` skips them.
 
 ---
 
@@ -260,11 +301,8 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json`:
 {
   "mcpServers": {
     "mcp-safeguard": {
-      "command": "python",
-      "args": ["-m", "fastmcp", "run", "src/mcp_safeguard/server.py"],
-      "env": {
-        "MCP_SAFEGUARD_API_KEY": "your-api-key-here"
-      }
+      "command": "uvx",
+      "args": ["--from", "mcp-safeguard", "mcp-safeguard-server"]
     }
   }
 }
@@ -280,8 +318,8 @@ Add to `.cursor/mcp.json`:
 {
   "mcpServers": {
     "mcp-safeguard": {
-      "command": "python",
-      "args": ["-m", "fastmcp", "run", "src/mcp_safeguard/server.py"]
+      "command": "uvx",
+      "args": ["--from", "mcp-safeguard", "mcp-safeguard-server"]
     }
   }
 }
